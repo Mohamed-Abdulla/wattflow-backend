@@ -7,7 +7,7 @@ services:
       MYSQL_ROOT_PASSWORD: password
       MYSQL_DATABASE: home_energy_tracker
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
       - db-data:/var/lib/mysql
@@ -18,6 +18,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    networks:
+      - energy-network
 
   user-service:
     build:
@@ -35,6 +37,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    networks:
+      - energy-network
 
 #  kafka:
 #    container_name: kafka
@@ -174,39 +178,45 @@ services:
 #    depends_on:
 #      - keycloak-db
 #
-#  prometheus:
-#    image: prom/prometheus:v3.1.0
-#    container_name: prometheus
-#    ports:
-#      - "9090:9090"
-#    volumes:
-#      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-#    command:
-#      - --config.file=/etc/prometheus/prometheus.yml
-#      - --storage.tsdb.retention.time=5d
-#      - --web.enable-lifecycle
-#    extra_hosts:
-#      - host.docker.internal:host-gateway
-#    restart: unless-stopped
-#
-#  grafana:
-#    image: grafana/grafana:11.4.0
-#    container_name: grafana
-#    ports:
-#      - "3000:3000"
-#    environment:
-#      GF_SECURITY_ADMIN_USER: admin
-#      GF_SECURITY_ADMIN_PASSWORD: admin
-#      GF_USERS_ALLOW_SIGN_UP: "false"
-#      GF_SERVER_ROOT_URL: http://localhost:3000
-#    volumes:
-#      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
-#      - grafana-data:/var/lib/grafana
-#    depends_on:
-#      - prometheus
-#    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=5d
+      - --web.enable-lifecycle
+    restart: unless-stopped
+    networks:
+      - energy-network
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - energy-network
 
 volumes:
   db-data:
 #  kafka-data:
-#  grafana-data:
+  grafana-data:
+
+networks:
+  energy-network:
+    driver: bridge
