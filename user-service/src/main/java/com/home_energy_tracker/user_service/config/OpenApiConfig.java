@@ -18,8 +18,8 @@ public class OpenApiConfig {
 
     private static Contact getContact() {
         Contact contact = new Contact();
-        contact.setUrl("https://leetjourney.com");
-        contact.setEmail("leetjourney@gmail.com");
+        contact.setUrl("https://mohamedabdulla.vercel.app");
+        contact.setEmail("mohamedabdulla.web@gmail.com");
         return contact;
     }
 
