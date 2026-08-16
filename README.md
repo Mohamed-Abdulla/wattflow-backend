@@ -141,8 +141,36 @@ Once the application is running, access the interactive Swagger Documentation at
 The project includes an isolated test suite containing Mockito unit tests and Testcontainers integration tests.
 
 Run the test suite locally:
-
 ```bash
 cd user-service
 ./mvnw clean test
 ```
+
+---
+
+## 🔥 Production Alerting & Monitoring
+
+We use **Prometheus**, **Grafana**, and **Alertmanager** to implement production-grade metrics scraping and real-time alerting.
+
+### 📢 Telegram Bot Alerting Setup
+Real-time alerts are sent to Telegram when services go down or cross warning thresholds.
+
+1. **Get Bot Token**: Talk to `@BotFather` on Telegram, create a new bot, and copy the API token.
+2. **Get Chat ID**: Start a chat with your bot, then forward a message to a bot like `@userinfobot` or `@GetMyChatID_Bot` to get your Telegram numerical Chat ID.
+3. **Configure `.env`**: Set the credentials in your root `.env` file:
+   ```properties
+   TELEGRAM_BOT_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ
+   TELEGRAM_CHAT_ID=-987654321
+   ```
+
+### 🚨 Alert Rules (`rules.yml`)
+The following alerts are configured under `docker/prometheus/rules.yml`:
+- **`InstanceDown`**: Triggers if a service container (e.g. `user-service`, `mysql`) goes down for more than 30 seconds.
+- **`SpringBootHeapMemoryHigh`**: Triggers if JVM heap memory usage exceeds 85%.
+- **`SpringBootCpuUsageHigh`**: Triggers if the application CPU usage exceeds 85%.
+
+### 🖥️ Dashboards & Dash-UIs
+- **Grafana**: `http://localhost:3000` (Default Credentials: `admin` / `admin`). It is pre-provisioned with Prometheus as the default datasource.
+- **Prometheus Dashboard**: `http://localhost:9090`.
+- **Alertmanager Dashboard**: `http://localhost:9093`.
+

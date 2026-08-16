@@ -1,0 +1,32 @@
+groups:
+  - name: service-alerts
+    rules:
+      # Alert if any container / instance is down
+      - alert: InstanceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Instance {{ $labels.instance }} is down"
+          description: "Service '{{ $labels.job }}' (instance {{ $labels.instance }}) has been unreachable for more than 30 seconds."
+
+      # Alert if Spring Boot JVM heap memory usage exceeds 85%
+      - alert: SpringBootHeapMemoryHigh
+        expr: jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"} * 100 > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High JVM memory usage on {{ $labels.instance }}"
+          description: "JVM heap memory usage on instance {{ $labels.instance }} is at {{ printf \"%.2f\" $value }}%."
+
+      # Alert if Spring Boot application CPU usage exceeds 85%
+      - alert: SpringBootCpuUsageHigh
+        expr: system_cpu_usage * 100 > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "System CPU usage on instance {{ $labels.instance }} has been above 85% for more than 1 minute (Current: {{ printf \"%.2f\" $value }}%)."
