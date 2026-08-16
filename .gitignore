@@ -1,0 +1,52 @@
+# --- Target & Compiled Java Code ---
+**/target/
+**/*.class
+**/*.jar
+**/*.war
+**/*.ear
+**/.mvn/wrapper/maven-wrapper.jar
+
+# --- Secrets & Environment Configurations ---
+.env
+.env.local
+.env.*.local
+*.env
+
+# --- IDEs and Text Editors ---
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+out/
+
+# Eclipse
+.metadata/
+.classpath
+.project
+.settings/
+*.launch
+
+# VS Code
+.vscode/
+
+# --- Operating System Files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# --- Docker & Local Volumes Data ---
+docker/*_data/
+docker/mysql/db-data/
+volume-data/
+influxdb_data/
+**/volume-data/
+**/influxdb_data/
+
+# --- Log Files ---
+*.log
+logs/
+**/logs/
