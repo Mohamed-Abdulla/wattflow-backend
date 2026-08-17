@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package com.home_energy_tracker.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.home_energy_tracker.grpc";
+
+service UserGrpcService {
+  rpc UserExists (UserExistsRequest) returns (UserExistsResponse);
+}
+
+message UserExistsRequest {
+  int64 userId = 1;
+}
+
+message UserExistsResponse {
+  bool exists = 1;
+}

@@ -27,12 +27,54 @@ services:
     container_name: user-service
     restart: always
     ports:
-      - "${USER_SERVER_PORT:-8080}:8080"
+      - "${USER_SERVICE_PORT:-8080}:8080"
     env_file:
       - .env
     depends_on:
       mysql:
         condition: service_healthy
+    networks:
+      - energy-network
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - energy-network
+
+  device-service:
+    build:
+      context: ./device-service
+      dockerfile: Dockerfile
+    container_name: device-service
+    restart: always
+    ports:
+      - "${DEVICE_SERVICE_PORT:-8081}:8080"
+    env_file:
+      - .env
+    environment:
+      - SPRING_DATASOURCE_URL=${DEVICE_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${DEVICE_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${DEVICE_DATASOURCE_PASSWORD}
+      - USER_SERVICE_GRPC_ADDRESS=static://user-service:9090
+    depends_on:
+      postgres:
+        condition: service_healthy
+      user-service:
+        condition: service_started
     networks:
       - energy-network
 
@@ -230,6 +272,7 @@ volumes:
   db-data:
 #  kafka-data:
   grafana-data:
+  postgres-data:
 
 networks:
   energy-network:

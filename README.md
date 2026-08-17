@@ -6,9 +6,10 @@ manage home energy tracking. The repository is configured to demonstrate senior-
 ## 🚀 Services Overview
 
 ### 1. User Service (`user-service`)
+Responsible for managing user profiles, configurations, and thresholds. It exposes REST APIs, hosts a gRPC server on port `9090` to verify user existence for other microservices, manages database migrations via Flyway, and performs database actions against a MySQL database.
 
-Responsible for managing user profiles, configurations, and thresholds. It exposes REST APIs, validates payloads,
-manages data migrations using Flyway, and performs database actions against a MySQL database.
+### 2. Device Service (`device-service`)
+Responsible for registering and tracking smart energy IoT devices. It exposes REST APIs on port `8081`, acts as a gRPC client communicating with `user-service:9090` to verify user IDs before creating/updating devices, manages database migrations via Flyway, and persists data in a PostgreSQL database.
 
 ---
 
@@ -80,14 +81,26 @@ A clean, package-by-feature layered structure inside `user-service/src/main/java
 A `.env` file is located at the root of the project to manage environment variables:
 
 ```properties
-# MySQL DB Configuration
+# MySQL DB Configuration (user-service)
 MYSQL_ROOT_PASSWORD=password
 MYSQL_DATABASE=home_energy_tracker
+
 # User Service Settings
-USER_SERVICE_PORT=8080
+SERVER_PORT=8080
 SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/home_energy_tracker
 SPRING_DATASOURCE_USERNAME=root
 SPRING_DATASOURCE_PASSWORD=password
+
+# PostgreSQL DB Configuration (device-service)
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=password
+POSTGRES_DB=home_energy_device
+
+# Device Service Settings
+DEVICE_SERVICE_PORT=8081
+DEVICE_DATASOURCE_URL=jdbc:postgresql://postgres:5432/home_energy_device
+DEVICE_DATASOURCE_USERNAME=postgres
+DEVICE_DATASOURCE_PASSWORD=password
 ```
 
 ### 🐳 Running with Docker Compose
@@ -124,15 +137,24 @@ MySQL container to successfully respond to health checks before booting.
 Once the application is running, access the interactive Swagger Documentation at:
 👉 **[http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)**
 
+Swagger Documentation (Device Service):
+👉 **[http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html)**
+
 ### Summary of REST Endpoints:
 
-| Method     | Endpoint            | Description                 | Payloads / Request Parameters         |
-|:-----------|:--------------------|:----------------------------|:--------------------------------------|
-| **POST**   | `/api/v1/user`      | Create a new user           | `UserCreateRequest` (body)            |
-| **GET**    | `/api/v1/user/{id}` | Get user details by ID      | None                                  |
-| **GET**    | `/api/v1/user`      | Get paginated list of users | `page`, `size`, `sort` (query params) |
-| **PUT**    | `/api/v1/user/{id}` | Update details of a user    | `UserUpdateRequest` (body)            |
-| **DELETE** | `/api/v1/user/{id}` | Delete a user               | None                                  |
+| Service            | Method     | Endpoint                 | Description                 | Payloads / Request Parameters         |
+|:-------------------|:-----------|:-------------------------|:----------------------------|:--------------------------------------|
+| **user-service**   | **POST**   | `/api/v1/user`           | Create a new user           | `UserCreateRequest` (body)            |
+| **user-service**   | **GET**    | `/api/v1/user/{id}`      | Get user details by ID      | None                                  |
+| **user-service**   | **GET**    | `/api/v1/user`           | Get paginated list of users | `page`, `size`, `sort` (query params) |
+| **user-service**   | **PUT**    | `/api/v1/user/{id}`      | Update details of a user    | `UserUpdateRequest` (body)            |
+| **user-service**   | **DELETE** | `/api/v1/user/{id}`      | Delete a user               | None                                  |
+| **device-service** | **POST**   | `/api/v1/device`         | Register a new device       | `DeviceCreateRequest` (body)          |
+| **device-service** | **GET**    | `/api/v1/device/{id}`    | Get device details by ID    | None                                  |
+| **device-service** | **GET**    | `/api/v1/device`         | Get all registered devices  | None                                  |
+| **device-service** | **GET**    | `/api/v1/device/user/{id}`| Get devices by User ID      | None                                  |
+| **device-service** | **PUT**    | `/api/v1/device/{id}`    | Update device details       | `DeviceUpdateRequest` (body)          |
+| **device-service** | **DELETE** | `/api/v1/device/{id}`    | Delete a device             | None                                  |
 
 ---
 
