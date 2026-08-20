@@ -73,6 +73,15 @@ curl -i -X POST http://localhost:8081/api/v1/device \
   -H "Content-Type: application/json" \
   -d '{"name": "Ghost Plug", "type": "THERMOSTAT", "location": "Basement", "userId": 9999}'
 
+# 6. Test Ingestion Service REST Endpoint
+print_header "Step 6: Testing Energy Usage Ingestion Endpoint..."
+CURRENT_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+echo "Ingesting 1.45 kWh energy usage for device ID 4 at $CURRENT_TIMESTAMP..."
+curl -i -X POST http://localhost:8082/api/v1/ingestion \
+  -H "Content-Type: application/json" \
+  -d "{\"deviceId\": 4, \"energyConsumed\": 1.45, \"timestamp\": \"$CURRENT_TIMESTAMP\"}"
+
 echo -e "\n========================================================="
 echo "🎉 API Integration and gRPC Validation Test Complete 🎉"
 echo "========================================================="
+
