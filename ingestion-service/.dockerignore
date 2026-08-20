@@ -1,0 +1,14 @@
+target/
+*.jar
+*.war
+.git/
+.gitignore
+.dockerignore
+.idea/
+.mvn/
+mvnw
+mvnw.cmd
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.next
+release.properties
