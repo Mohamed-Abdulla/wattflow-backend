@@ -1,5 +1,6 @@
 package com.home_energy_tracker.ingestion_service.service;
 
+import com.home_energy_tracker.ingestion_service.dto.BatchEnergyUsageRequest;
 import com.home_energy_tracker.ingestion_service.dto.EnergyUsageDto;
 import com.home_energy_tracker.kafka.event.EnergyUsageEvent;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -24,5 +25,13 @@ public class IngestionService {
 
         // Send to Kafka Topic
         kafkaTemplate.send("energy-usage", event);
+    }
+
+    public void ingestEnergyUsageBatch(BatchEnergyUsageRequest batchRequest) {
+        if (batchRequest.telemetry() != null) {
+            for (EnergyUsageDto input : batchRequest.telemetry()) {
+                ingestEnergyUsage(input);
+            }
+        }
     }
 }
