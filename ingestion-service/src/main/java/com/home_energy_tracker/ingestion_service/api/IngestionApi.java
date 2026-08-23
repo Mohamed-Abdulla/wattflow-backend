@@ -1,5 +1,6 @@
 package com.home_energy_tracker.ingestion_service.api;
 
+import com.home_energy_tracker.ingestion_service.dto.BatchEnergyUsageRequest;
 import com.home_energy_tracker.ingestion_service.dto.EnergyUsageDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,4 +22,11 @@ public interface IngestionApi {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     void ingestData(@Valid @RequestBody EnergyUsageDto usageDto);
+
+    @Operation(summary = "Ingest batch energy usage telemetry", description = "Ingests a batch of energy usage telemetry events from smart meters and publishes them to the Kafka event queue")
+    @ApiResponse(responseCode = "202", description = "Telemetry batch accepted for processing")
+    @ApiResponse(responseCode = "400", description = "Invalid request schema or validation failure")
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void ingestBatch(@Valid @RequestBody BatchEnergyUsageRequest batchRequest);
 }

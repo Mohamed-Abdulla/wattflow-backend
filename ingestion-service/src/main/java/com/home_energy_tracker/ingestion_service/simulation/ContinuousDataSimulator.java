@@ -2,6 +2,7 @@ package com.home_energy_tracker.ingestion_service.simulation;
 
 import com.home_energy_tracker.ingestion_service.dto.EnergyUsageDto;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.http.HttpEntity;
@@ -29,7 +30,7 @@ public class ContinuousDataSimulator implements CommandLineRunner {
 
 
     @Override
-    public void run(String... args) throws Exception {
+    public void run(String @NonNull ... args) throws Exception {
         log.info("ContinuousDataSimulator started...");
     }
 
