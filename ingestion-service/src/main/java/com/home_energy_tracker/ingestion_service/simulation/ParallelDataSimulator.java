@@ -29,8 +29,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class ParallelDataSimulator implements CommandLineRunner {
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
     private final Random random = new Random();
+
+    public ParallelDataSimulator(RestTemplate pooledRestTemplate) {
+        this.restTemplate = pooledRestTemplate;
+    }
 
     @Value("${simulation.parallel-threads}")
     private int parallelThreads;
