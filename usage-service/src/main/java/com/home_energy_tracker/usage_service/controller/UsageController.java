@@ -18,7 +18,7 @@ public class UsageController implements UsageApi {
     private final InfluxDBClient influxDBClient;
 
     @Value("${influxdb.bucket}")
-    private String bucket;k
+    private String bucket;
 
     @Value("${influxdb.org}")
     private String influxOrg;
