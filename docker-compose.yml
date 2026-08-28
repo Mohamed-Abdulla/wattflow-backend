@@ -183,23 +183,46 @@ services:
     restart: unless-stopped
     networks:
       - energy-network
-#
-#  influxdb:
-#    image: influxdb:2.7
-#    container_name: influxdb
-#    ports:
-#      - "8072:8086"
-#    environment:
-#      - DOCKER_INFLUXDB_INIT_MODE=setup
-#      - DOCKER_INFLUXDB_INIT_USERNAME=admin
-#      - DOCKER_INFLUXDB_INIT_PASSWORD=admin123
-#      - DOCKER_INFLUXDB_INIT_ORG=leetjourney
-#      - DOCKER_INFLUXDB_INIT_BUCKET=usage-bucket
-#      - DOCKER_INFLUXDB_INIT_RETENTION=1w
-#      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=my-token
-#    volumes:
-#      - ./influxdb_data:/var/lib/influxdb2
-#
+  influxdb:
+    image: influxdb:2.7
+    container_name: influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=admin123
+      - DOCKER_INFLUXDB_INIT_ORG=devnext
+      - DOCKER_INFLUXDB_INIT_BUCKET=usage-bucket
+      - DOCKER_INFLUXDB_INIT_RETENTION=1w
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=my-token
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+    networks:
+      - energy-network
+
+  usage-service:
+    build:
+      context: ./usage-service
+      dockerfile: Dockerfile
+    container_name: usage-service
+    restart: always
+    ports:
+      - "${USAGE_SERVICE_PORT:-8083}:8080"
+    env_file:
+      - .env
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - INFLUXDB_URL=http://influxdb:8086
+      - INFLUXDB_TOKEN=my-token
+      - INFLUXDB_ORG=leetjourney
+      - INFLUXDB_BUCKET=usage-bucket
+    depends_on:
+      - kafka
+      - influxdb
+    networks:
+      - energy-network
+
 #  mailpit:
 #    image: axllent/mailpit:latest
 #    container_name: mailpit
@@ -294,6 +317,7 @@ volumes:
   kafka-data:
   grafana-data:
   postgres-data:
+  influxdb-data:
 
 networks:
   energy-network:
