@@ -1,0 +1,104 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: user-service
+    url: http://user-service:8080
+    routes:
+      - name: user-routes
+        paths:
+          - /api/v1/user
+        strip_path: false
+      - name: user-docs-route
+        paths:
+          - /user-service
+        strip_path: true
+        plugins:
+          - name: basic-auth
+
+  - name: device-service
+    url: http://device-service:8080
+    routes:
+      - name: device-routes
+        paths:
+          - /api/v1/device
+        strip_path: false
+      - name: device-docs-route
+        paths:
+          - /device-service
+        strip_path: true
+        plugins:
+          - name: basic-auth
+
+  - name: ingestion-service
+    url: http://ingestion-service:8080
+    routes:
+      - name: ingestion-routes
+        paths:
+          - /api/v1/ingestion
+        strip_path: false
+        plugins:
+          - name: key-auth
+            config:
+              key_names:
+                - apikey
+      - name: ingestion-docs-route
+        paths:
+          - /ingestion-service
+        strip_path: true
+        plugins:
+          - name: basic-auth
+
+  - name: usage-service
+    url: http://usage-service:8080
+    routes:
+      - name: usage-routes
+        paths:
+          - /api/v1/usage
+        strip_path: false
+        plugins:
+          - name: key-auth
+            config:
+              key_names:
+                - apikey
+      - name: usage-docs-route
+        paths:
+          - /usage-service
+        strip_path: true
+        plugins:
+          - name: basic-auth
+
+plugins:
+  # Global Rate Limiting (100 reqs/min)
+  - name: rate-limiting
+    config:
+      minute: 100
+      policy: local
+  # Global CORS Support (Restricted to Swagger UI Origin for Credentials support)
+  - name: cors
+    config:
+      origins:
+        - http://localhost:8084
+      methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Accept-Version
+        - Content-Type
+        - Api-Key
+        - apikey
+        - Authorization
+      credentials: true
+
+consumers:
+  - username: test-client
+    custom_id: test-client-id
+    keyauth_credentials:
+      - key: KONG_API_KEY_PLACEHOLDER
+    basicauth_credentials:
+      - username: SWAGGER_USER_PLACEHOLDER
+        password: SWAGGER_PASS_PLACEHOLDER
