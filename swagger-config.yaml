@@ -1,0 +1,14 @@
+urls:
+  - url: 'http://localhost:8000/user-service/v3/api-docs'
+    name: 'User Service'
+  - url: 'http://localhost:8000/device-service/v3/api-docs'
+    name: 'Device Service'
+  - url: 'http://localhost:8000/ingestion-service/v3/api-docs'
+    name: 'Ingestion Service'
+  - url: 'http://localhost:8000/usage-service/v3/api-docs'
+    name: 'Usage Service'
+requestInterceptor: |
+  (request) => {
+    request.credentials = 'include';
+    return request;
+  }
