@@ -65,7 +65,7 @@ services:
       - SPRING_DATASOURCE_URL=${DEVICE_DATASOURCE_URL}
       - SPRING_DATASOURCE_USERNAME=${DEVICE_DATASOURCE_USERNAME}
       - SPRING_DATASOURCE_PASSWORD=${DEVICE_DATASOURCE_PASSWORD}
-      - USER_SERVICE_GRPC_ADDRESS=static://user-service:9090
+      - USER_SERVICE_GRPC_ADDRESS=${USER_SERVICE_GRPC_ADDRESS}
     depends_on:
       postgres:
         condition: service_healthy
@@ -83,8 +83,8 @@ services:
     env_file:
       - .env
     environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - SIMULATION_ENDPOINT=http://localhost:8080/api/v1/ingestion
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS}
+      - SIMULATION_ENDPOINT=${SIMULATION_ENDPOINT}
     depends_on:
       - kafka
     networks:
@@ -182,14 +182,16 @@ services:
     container_name: influxdb
     ports:
       - "8086:8086"
+    env_file:
+      - .env
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
       - DOCKER_INFLUXDB_INIT_USERNAME=admin
-      - DOCKER_INFLUXDB_INIT_PASSWORD=admin123
-      - DOCKER_INFLUXDB_INIT_ORG=devnext
-      - DOCKER_INFLUXDB_INIT_BUCKET=usage-bucket
+      - DOCKER_INFLUXDB_INIT_PASSWORD=${INFLUXDB_PASSWORD}
+      - DOCKER_INFLUXDB_INIT_ORG=${INFLUXDB_ORG}
+      - DOCKER_INFLUXDB_INIT_BUCKET=${INFLUXDB_BUCKET}
       - DOCKER_INFLUXDB_INIT_RETENTION=1w
-      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=my-token
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUXDB_TOKEN}
     volumes:
       - influxdb-data:/var/lib/influxdb2
     networks:
@@ -204,11 +206,11 @@ services:
     env_file:
       - .env
     environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - INFLUXDB_URL=http://influxdb:8086
-      - INFLUXDB_TOKEN=my-token
-      - INFLUXDB_ORG=leetjourney
-      - INFLUXDB_BUCKET=usage-bucket
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS}
+      - INFLUXDB_URL=${INFLUXDB_URL}
+      - INFLUXDB_TOKEN=${INFLUXDB_TOKEN}
+      - INFLUXDB_ORG=${INFLUXDB_ORG}
+      - INFLUXDB_BUCKET=${INFLUXDB_BUCKET}
     depends_on:
       - kafka
       - influxdb
