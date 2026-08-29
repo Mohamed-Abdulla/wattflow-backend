@@ -103,7 +103,7 @@ services:
       # Unique ID for this Kafka node
       KAFKA_NODE_ID: 1
       # Unique Kafka cluster identifier (required for KRaft mode)
-      KAFKA_CLUSTER_ID: 'energy-tracker-cluster-1'
+      KAFKA_CLUSTER_ID: 'wattflow-cluster-1'
       # Node roles — this instance will act as BOTH a broker and controller
       KAFKA_PROCESS_ROLES: 'broker,controller'
 

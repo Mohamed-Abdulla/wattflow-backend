@@ -1,9 +1,9 @@
 syntax = "proto3";
 
-package com.home_energy_tracker.grpc;
+package com.wattflow.grpc;
 
 option java_multiple_files = true;
-option java_package = "com.home_energy_tracker.grpc";
+option java_package = "com.wattflow.grpc";
 
 service UserGrpcService {
   rpc UserExists (UserExistsRequest) returns (UserExistsResponse);

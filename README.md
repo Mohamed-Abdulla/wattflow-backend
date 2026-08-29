@@ -1,4 +1,4 @@
-# Home Energy Tracker - Microservices Architecture
+# Wattflow - Microservices Architecture
 
 A production-ready, highly optimized, and clean microservices architecture designed to monitor and manage home energy
 tracking telemetry.
@@ -117,16 +117,16 @@ docker compose up -d --build
 To read specific service setups, refer to:
 
 * 👤 *
-  *[User Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/home-energy-tracker/user-service/README.md)
+  *[User Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/user-service/README.md)
   **
 * 📱 *
-  *[Device Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/home-energy-tracker/device-service/README.md)
+  *[Device Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/device-service/README.md)
   **
 * 📡 *
-  *[Ingestion Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/home-energy-tracker/ingestion-service/README.md)
+  *[Ingestion Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/ingestion-service/README.md)
   **
 * 📈 *
-  *[Usage Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/home-energy-tracker/usage-service/README.md)
+  *[Usage Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/usage-service/README.md)
   **
 
 ---

@@ -1,0 +1,21 @@
+package com.wattflow.device_service.dto;
+
+import com.wattflow.device_service.model.DeviceType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
+
+@Builder
+public record DeviceCreateRequest(
+        @NotBlank(message = "Device name is required")
+        String name,
+
+        @NotNull(message = "Device type is required")
+        DeviceType type,
+
+        String location,
+
+        @NotNull(message = "User ID is required")
+        Long userId
+) {
+}
