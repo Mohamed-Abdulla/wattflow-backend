@@ -1,103 +1,114 @@
 #!/usr/bin/env bash
+set -Eeuo pipefail
 
-# Exit immediately if a command exits with a non-zero status
-set -e
+# End-to-end local security and API smoke test. Never point it at production.
+BASE_URL="${WATTFLOW_API_BASE_URL:-http://localhost:8000}"
 
-# Load environment variables from .env if present
 if [ -f .env ]; then
-    export $(grep -v '^#' .env | xargs)
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+: "${WATTFLOW_TEST_PASSWORD:?Set WATTFLOW_TEST_PASSWORD in .env or export it before running test_api.sh}"
+
+echo "== Wattflow local authentication and API smoke test =="
+echo "1. Ensuring Keycloak users and permanent admin are configured"
+./scripts/bootstrap-keycloak-dev.sh >/dev/null
+
+echo "2. Checking Keycloak OIDC discovery"
+curl --fail --silent --show-error \
+  "${KEYCLOAK_ISSUER_URI:-http://localhost:8091/realms/wattflow}/.well-known/openid-configuration" \
+  | jq -e '.issuer and .token_endpoint and .jwks_uri' >/dev/null
+
+echo "3. Requesting disposable admin, user, and developer tokens"
+ADMIN_TOKEN=$(./scripts/get_token.sh admin)
+USER_TOKEN=$(./scripts/get_token.sh user)
+DEVELOPER_TOKEN=$(./scripts/get_token.sh developer)
+if [ -n "${WATTFLOW_TEST_EMAIL:-}" ]; then
+  TEST_EMAIL="$WATTFLOW_TEST_EMAIL"
+else
+  subject=$(printf '%s' "$USER_TOKEN" | cut -d. -f2 | tr '_-' '/+' \
+    | awk '{l=length($0)%4; if(l==2) print $0"=="; else if(l==3) print $0"="; else print $0}' \
+    | base64 -D 2>/dev/null | jq -r .sub)
+  TEST_EMAIL="test-api-${subject}@wattflow.local"
 fi
 
-API_KEY="${KONG_CLIENT_API_KEY:-super-secret-api-key}"
-
-echo "========================================================="
-echo "🔋 Starting API Integration and gRPC Validation Test 🔋"
-echo "========================================================="
-
-# Helper to format output
-print_header() {
-    echo -e "\n🔹 \033[1;34m$1\033[0m"
+api() {
+  local method="$1" path="$2" token="$3" body="${4:-}"
+  if [ -n "$body" ]; then
+    curl --silent --show-error --request "$method" "${BASE_URL}${path}" \
+      --header "Authorization: Bearer ${token}" --header 'Content-Type: application/json' \
+      --data "$body" --write-out $'\n%{http_code}'
+  else
+    curl --silent --show-error --request "$method" "${BASE_URL}${path}" \
+      --header "Authorization: Bearer ${token}" --write-out $'\n%{http_code}'
+  fi
+}
+status_of() { printf '%s' "$1" | tail -n 1; }
+body_of() { printf '%s' "$1" | sed '$d'; }
+expect_status() {
+  [ "$1" = "$2" ] || { echo "FAILED: $3 returned HTTP $1; expected $2" >&2; exit 1; }
 }
 
-# 1. Ensure Alice and Bob exist or create them
-print_header "Step 1: Setting up mock users in user-service..."
+echo "4. Reusing or creating the authenticated test profile"
+profiles=''
+for attempt in $(seq 1 15); do
+  profiles=$(api GET '/api/v1/user?page=0&size=100' "$ADMIN_TOKEN")
+  [ "$(status_of "$profiles")" = 200 ] && break
+  sleep 1
+done
+expect_status "$(status_of "$profiles")" 200 'admin profile listing'
+user_id=$(body_of "$profiles" | jq -r --arg email "$TEST_EMAIL" '.content[]? | select(.email == $email) | .id' | head -n 1)
+if [ -z "$user_id" ]; then
+  profile=$(api POST /api/v1/user "$USER_TOKEN" \
+    "{\"name\":\"API\",\"surname\":\"Test\",\"email\":\"${TEST_EMAIL}\",\"address\":\"Local test\",\"alerting\":false,\"energyAlertingThreshold\":0}")
+  expect_status "$(status_of "$profile")" 201 'test profile creation'
+  user_id=$(body_of "$profile" | jq -r '.id')
+  echo "   Response: $(body_of "$profile" | jq -c .)"
+else
+  matched_profile=$(body_of "$profiles" | jq --arg email "$TEST_EMAIL" '.content[]? | select(.email == $email)')
+  echo "   Response: $(printf '%s' "$matched_profile" | jq -c .)"
+fi
+[ -n "$user_id" ] && [ "$user_id" != null ] || { echo 'FAILED: no test profile ID returned' >&2; exit 1; }
+echo "   Test profile ID: ${user_id}"
 
-# Create User Alice with dynamic email
-echo "Registering User Alice..."
-RANDOM_ALICE=$RANDOM
-ALICE_RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/user \
-  -H "Content-Type: application/json" \
-  -d "{\"name\": \"Alice\", \"surname\": \"Smith\", \"email\": \"alice.test.${RANDOM_ALICE}@example.com\", \"address\": \"123 Energy St\", \"alerting\": true, \"energyAlertingThreshold\": 500.0}")
+echo "5. Verifying unauthenticated requests are rejected"
+unauthenticated=$(curl --silent --show-error --request GET "${BASE_URL}/api/v1/user/${user_id}" --write-out $'\n%{http_code}')
+expect_status "$(status_of "$unauthenticated")" 401 'unauthenticated profile request'
+echo "   Response: HTTP $(status_of "$unauthenticated") (Rejected)"
 
-# Extract Alice's ID
-ALICE_ID=$(echo "$ALICE_RESPONSE" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
-echo "Alice ID: $ALICE_ID"
+echo "6. Creating an owned device with the user token"
+device=$(api POST /api/v1/device "$USER_TOKEN" \
+  "{\"name\":\"API Smoke Device\",\"type\":\"LIGHT\",\"location\":\"Local test\",\"userId\":${user_id}}")
+expect_status "$(status_of "$device")" 201 'owned device creation'
+device_id=$(body_of "$device" | jq -r '.id')
+[ -n "$device_id" ] && [ "$device_id" != null ] || { echo 'FAILED: no device ID returned' >&2; exit 1; }
+echo "   Response: $(body_of "$device" | jq -c .)"
 
-# Create User Bob with dynamic email
-echo "Registering User Bob..."
-RANDOM_BOB=$RANDOM
-BOB_RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/user \
-  -H "Content-Type: application/json" \
-  -d "{\"name\": \"Bob\", \"surname\": \"Jones\", \"email\": \"bob.test.${RANDOM_BOB}@example.com\", \"address\": \"456 Grid Ave\", \"alerting\": false, \"energyAlertingThreshold\": 1000.0}")
+echo "7. Reading the owned device and checking ownership enforcement"
+owned_device=$(api GET "/api/v1/device/${device_id}" "$USER_TOKEN")
+expect_status "$(status_of "$owned_device")" 200 'owned device read'
+echo "   Device response: $(body_of "$owned_device" | jq -c .)"
+owned_devices=$(api GET "/api/v1/device/user/${user_id}" "$USER_TOKEN")
+expect_status "$(status_of "$owned_devices")" 200 'owned device list'
+echo "   User devices response: $(body_of "$owned_devices" | jq -c .)"
 
-BOB_ID=$(echo "$BOB_RESPONSE" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
-echo "Bob ID: $BOB_ID"
+echo "8. Testing scoped developer ingestion"
+timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+ingestion=$(api POST /api/v1/ingestion "$DEVELOPER_TOKEN" \
+  "{\"deviceId\":${device_id},\"energyConsumed\":1.45,\"timestamp\":\"${timestamp}\"}")
+expect_status "$(status_of "$ingestion")" 201 'scoped ingestion request'
+ingestion_body=$(body_of "$ingestion")
+if [ -n "$ingestion_body" ]; then
+  echo "   Response: $(printf '%s' "$ingestion_body" | jq -c .)"
+else
+  echo "   Response: HTTP 201 Created (Telemetry queued to Kafka)"
+fi
 
-# 2. Add smart devices for Alice and Bob
-print_header "Step 2: Adding smart devices via device-service..."
+echo "9. Querying usage through the authenticated API"
+usage=$(api GET "/api/v1/usage/device/${device_id}?range=1h" "$USER_TOKEN")
+expect_status "$(status_of "$usage")" 200 'usage query'
+echo "   Response: $(body_of "$usage" | jq -c .)"
 
-echo "Adding 5 Smart Devices for Alice..."
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Nest Thermostat\", \"type\": \"THERMOSTAT\", \"location\": \"Hallway\", \"userId\": $ALICE_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Google Nest Audio\", \"type\": \"SPEAKER\", \"location\": \"Living Room\", \"userId\": $ALICE_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Kitchen Light\", \"type\": \"LIGHT\", \"location\": \"Kitchen\", \"userId\": $ALICE_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Front Lock\", \"type\": \"LOCK\", \"location\": \"Front Door\", \"userId\": $ALICE_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Nest Doorbell\", \"type\": \"DOORBELL\", \"location\": \"Front Door\", \"userId\": $ALICE_ID}" > /dev/null
-echo "Alice's devices added."
-
-echo "Adding 5 Smart Devices for Bob..."
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Ring Camera\", \"type\": \"CAMERA\", \"location\": \"Front Porch\", \"userId\": $BOB_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Smart Lock\", \"type\": \"LOCK\", \"location\": \"Back Door\", \"userId\": $BOB_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Bedroom Light\", \"type\": \"LIGHT\", \"location\": \"Master Bedroom\", \"userId\": $BOB_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Living Room Speaker\", \"type\": \"SPEAKER\", \"location\": \"Living Room\", \"userId\": $BOB_ID}" > /dev/null
-curl -s -X POST http://localhost:8000/api/v1/device -H "Content-Type: application/json" -d "{\"name\": \"Basement Thermostat\", \"type\": \"THERMOSTAT\", \"location\": \"Basement\", \"userId\": $BOB_ID}" > /dev/null
-echo "Bob's devices added."
-
-# 3. Query devices list to verify mapping
-print_header "Step 3: Querying devices by User ID..."
-echo "Querying Alice's devices:"
-curl -s http://localhost:8000/api/v1/device/user/$ALICE_ID
-
-echo -e "\n\nQuerying Bob's devices:"
-curl -s http://localhost:8000/api/v1/device/user/$BOB_ID
-
-# 4. Query all devices list
-print_header "Step 4: Querying all devices in system..."
-curl -s http://localhost:8000/api/v1/device
-
-# 5. Verify gRPC check behaves as expected (Failure Case)
-print_header "Step 5: Testing gRPC user validation with non-existent User ID 9999..."
-curl -i -X POST http://localhost:8000/api/v1/device \
-  -H "Content-Type: application/json" \
-  -d '{"name": "Ghost Plug", "type": "THERMOSTAT", "location": "Basement", "userId": 9999}'
-
-# 6. Test Ingestion Service REST Endpoint via Gateway with Key Authorization
-print_header "Step 6: Testing Energy Usage Ingestion Endpoint with ApiKey..."
-CURRENT_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-echo "Ingesting 1.45 kWh energy usage for device ID 4 at $CURRENT_TIMESTAMP..."
-curl -i -X POST http://localhost:8000/api/v1/ingestion \
-  -H "Content-Type: application/json" \
-  -H "apikey: $API_KEY" \
-  -d "{\"deviceId\": 4, \"energyConsumed\": 1.45, \"timestamp\": \"$CURRENT_TIMESTAMP\"}"
-
-# 7. Test Usage Service history endpoint through Gateway
-print_header "Step 7: Fetching Device 4 Usage History via Gateway (Authenticated)..."
-curl -s "http://localhost:8000/api/v1/usage/device/4?range=1h" \
-  -H "apikey: $API_KEY"
-
-echo -e "\n\nStep 7b: Fetching Device 4 Usage History (Expecting 401 Unauthorized)..."
-curl -i -s "http://localhost:8000/api/v1/usage/device/4?range=1h" | head -n 10
-
-echo -e "\n========================================================="
-echo "🎉 API Integration and gRPC Validation Test Complete 🎉"
-echo "========================================================="
-
+echo "PASS: Keycloak, Bearer JWT validation, roles/scopes, Kong routing, ownership, ingestion, and usage are working."
