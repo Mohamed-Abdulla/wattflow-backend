@@ -17,6 +17,12 @@ A core microservice responsible for managing user profiles, account thresholds, 
 * **OpenAPI Path**: `/v3/api-docs` (Available publicly via Kong Gateway `/user-service/v3/api-docs` with Basic Auth).
 * **Base Path**: `/api/v1/user`
 
+## Security
+
+This service is an OAuth2 Resource Server. It validates Keycloak-issued Bearer JWTs, including issuer, signature/JWKS,
+expiry, and the `wattflow-api` audience. Keycloak roles are mapped to Spring authorities. Passwords, refresh tokens,
+and authentication sessions do not belong in this service.
+
 ## 📁 Key Packages
 
 * `api/`: REST OpenAPI routing interfaces.

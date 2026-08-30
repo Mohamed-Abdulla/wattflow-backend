@@ -1,5 +1,10 @@
 # Wattflow - Microservices Architecture
 
+Authentication is implemented with Keycloak, a Redis-backed web BFF, Kong, and Spring Security resource servers. Start
+with the [development setup guide](DEVELOPMENT_SETUP.md), then read
+the [Keycloak configuration reference](KEYCLOAK_CONFIGURATION.md) and the
+detailed [authentication security guide](AUTHENTICATION_SECURITY.md).
+
 A production-ready, highly optimized, and clean microservices architecture designed to monitor and manage home energy
 tracking telemetry.
 
@@ -14,6 +19,7 @@ graph TD
     
     subgraph Private Docker Network (energy-network)
         SwaggerPortal -->|Aggregates JSON specs| Kong
+        Kong -->|/api/v1/auth and /api/v1/web| BFF[web-bff:8085]
         Kong -->|Route /api/v1/user| US[user-service:8080]
         Kong -->|Route /api/v1/device| DS[device-service:8080]
         Kong -->|Route /api/v1/ingestion| IS[ingestion-service:8080]
@@ -23,6 +29,8 @@ graph TD
         IS -->|Kafka Publisher| Kafka[Kafka Broker: energy-usage]
         Kafka -->|Kafka Consumer| UGS
         UGS -->|Write Timeseries| Influx[(InfluxDB)]
+        BFF -->|OIDC| KC[Keycloak]
+        BFF -->|Server-side sessions| Redis[(Redis)]
     end
 ```
 
@@ -43,6 +51,14 @@ All backend services in this repository strictly adhere to modern software engin
 
 ## 🛡️ Production Security Architecture
 
+The browser uses `web-bff` and receives only an opaque `wattflow_session` cookie. The BFF stores OAuth tokens in Redis
+and forwards only validated access tokens to the resource services. Mobile, CLI, Postman, and machine clients use Bearer
+JWTs directly. All Spring services independently validate Keycloak issuer, signature, expiry, audience, roles, and
+scopes. Kong strips untrusted `X-User-*` headers.
+
+Keycloak's public OIDC routes are separate from its private administration routes. Keycloak uses a dedicated PostgreSQL
+database; the BFF uses Redis for shared sessions. Direct Access Grant/password flow is development-only.
+
 To mimic strict production-grade security, the following controls are configured:
 
 1. **Private Network Port Hardening**:
@@ -54,13 +70,11 @@ To mimic strict production-grade security, the following controls are configured
    - **SSL/TLS Termination**: Edge gateway terminates certificates. Internal routing is plaintext, reducing database and
      server computational overhead.
 3. **API Authentication**:
-   Ingestion and historical data query routes are secured using Kong's `key-auth` plugin (Requiring header
-   `apikey: super-secret-api-key`).
-4. **OpenAPI Schema Protection**:
-   All `/v3/api-docs` routes are secured using Kong's `basic-auth` plugin. Browsers or spec-fetch aggregators must
-   authenticate using:
-   - **Username**: `developer`
-   - **Password**: `password123`
+   APIs use OAuth2 Bearer access tokens issued by Keycloak. Kong provides edge controls, while every Spring resource
+   service independently validates the token, audience, scopes, roles, and resource ownership.
+4. **OpenAPI Schema Access**:
+   All microservice `/v3/api-docs` routes are routed via Kong Gateway and currently accessible publicly for developer
+   testing. Keycloak authentication integration for Swagger will be added in a future update.
 
 ---
 
@@ -71,28 +85,26 @@ To mimic strict production-grade security, the following controls are configured
 Instead of viewing documentation across fragmented URLs, we run a unified spec portal:
 👉 **[http://localhost:8084](http://localhost:8084)**
 
-Select the microservice from the dropdown menu (top right) to inspect and execute queries. Since the OpenAPI
-specifications are protected, your browser will dynamically show a native login prompt when loading the specs. Enter
-your credentials (e.g. Username: `developer`, Password: `password123`) to unlock them.
+Select the microservice from the dropdown menu (top right) to inspect and execute queries.
 
 ### Summary of REST Endpoints:
 
-| Service               | Method     | Endpoint (Kong Base: `http://localhost:8000`) | Description                      | Auth Header Required           |
-|:----------------------|:-----------|:----------------------------------------------|:---------------------------------|:-------------------------------|
-| **user-service**      | **POST**   | `/api/v1/user`                                | Create a new user                | None                           |
-| **user-service**      | **GET**    | `/api/v1/user/{id}`                           | Get user details by ID           | None                           |
-| **user-service**      | **GET**    | `/api/v1/user`                                | Get paginated list of users      | None                           |
-| **user-service**      | **PUT**    | `/api/v1/user/{id}`                           | Update details of a user         | None                           |
-| **user-service**      | **DELETE** | `/api/v1/user/{id}`                           | Delete a user                    | None                           |
-| **device-service**    | **POST**   | `/api/v1/device`                              | Register a new device            | None                           |
-| **device-service**    | **GET**    | `/api/v1/device/{id}`                         | Get device details by ID         | None                           |
-| **device-service**    | **GET**    | `/api/v1/device`                              | Get all registered devices       | None                           |
-| **device-service**    | **GET**    | `/api/v1/device/user/{id}`                    | Get devices by User ID           | None                           |
-| **device-service**    | **PUT**    | `/api/v1/device/{id}`                         | Update device details            | None                           |
-| **device-service**    | **DELETE** | `/api/v1/device/{id}`                         | Delete a device                  | None                           |
-| **ingestion-service** | **POST**   | `/api/v1/ingestion`                           | Ingest single device telemetry   | `apikey: super-secret-api-key` |
-| **ingestion-service** | **POST**   | `/api/v1/ingestion/batch`                     | Ingest batch of device telemetry | `apikey: super-secret-api-key` |
-| **usage-service**     | **GET**    | `/api/v1/usage/device/{deviceId}`             | Fetch timeseries usage history   | `apikey: super-secret-api-key` |
+| Service               | Method     | Endpoint (Kong Base: `http://localhost:8000`) | Description                      | Auth Header Required |
+|:----------------------|:-----------|:----------------------------------------------|:---------------------------------|:---------------------|
+| **user-service**      | **POST**   | `/api/v1/user`                                | Create a new user                | Bearer JWT           |
+| **user-service**      | **GET**    | `/api/v1/user/{id}`                           | Get user details by ID           | Bearer JWT           |
+| **user-service**      | **GET**    | `/api/v1/user`                                | Get paginated list of users      | Admin Bearer JWT     |
+| **user-service**      | **PUT**    | `/api/v1/user/{id}`                           | Update details of a user         | Bearer JWT           |
+| **user-service**      | **DELETE** | `/api/v1/user/{id}`                           | Delete a user                    | Admin Bearer JWT     |
+| **device-service**    | **POST**   | `/api/v1/device`                              | Register a new device            | Bearer JWT           |
+| **device-service**    | **GET**    | `/api/v1/device/{id}`                         | Get device details by ID         | Bearer JWT           |
+| **device-service**    | **GET**    | `/api/v1/device`                              | Get all registered devices       | Admin Bearer JWT     |
+| **device-service**    | **GET**    | `/api/v1/device/user/{id}`                    | Get devices by User ID           | Bearer JWT           |
+| **device-service**    | **PUT**    | `/api/v1/device/{id}`                         | Update device details            | Bearer JWT           |
+| **device-service**    | **DELETE** | `/api/v1/device/{id}`                         | Delete a device                  | Bearer JWT           |
+| **ingestion-service** | **POST**   | `/api/v1/ingestion`                           | Ingest single device telemetry   | Scoped Bearer JWT    |
+| **ingestion-service** | **POST**   | `/api/v1/ingestion/batch`                     | Ingest batch of device telemetry | Scoped Bearer JWT    |
+| **usage-service**     | **GET**    | `/api/v1/usage/device/{deviceId}`             | Fetch timeseries usage history   | Scoped Bearer JWT    |
 
 ---
 
@@ -117,25 +129,26 @@ docker compose up -d --build
 To read specific service setups, refer to:
 
 * 👤 *
-  *[User Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/user-service/README.md)
+  *[User Service Docs](user-service/README.md)
   **
 * 📱 *
-  *[Device Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/device-service/README.md)
+  *[Device Service Docs](device-service/README.md)
   **
 * 📡 *
-  *[Ingestion Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/ingestion-service/README.md)
+  *[Ingestion Service Docs](ingestion-service/README.md)
   **
 * 📈 *
-  *[Usage Service Docs](file:///Users/mohamedabdulla/Documents/Developer/Builds/Microservices/wattflow/usage-service/README.md)
+  *[Usage Service Docs](usage-service/README.md)
   **
 
 ---
 
 ## 🧪 Testing
 
-We provide a repeatable integration script to verify end-to-end user registration, device mapping, gRPC lookup
-validation, telemetry batch ingestion, and database timeseries retrieval:
+The repeatable integration script provisions local authentication users and verifies OIDC discovery, Bearer JWT
+validation, roles, scopes, Kong routing, identity ownership, ingestion, and usage:
 ```bash
+export WATTFLOW_TEST_PASSWORD='local-only-password'
 ./test_api.sh
 ```
 
