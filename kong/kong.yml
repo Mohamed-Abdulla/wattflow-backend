@@ -2,6 +2,35 @@ _format_version: "3.0"
 _transform: true
 
 services:
+  - name: keycloak
+    url: http://keycloak:8080
+    routes:
+      - name: keycloak-oidc-discovery
+        paths:
+          - /realms/wattflow/.well-known
+        strip_path: false
+      - name: keycloak-oidc-protocol
+        paths:
+          - /realms/wattflow/protocol/openid-connect
+        strip_path: false
+
+  - name: web-bff
+    url: http://web-bff:8085
+    routes:
+      - name: web-bff-auth
+        paths:
+          - /api/v1/auth
+        strip_path: false
+      - name: web-bff-web-api
+        paths:
+          - /api/v1/web
+        strip_path: false
+      - name: web-bff-oauth
+        paths:
+          - /oauth2
+          - /login
+        strip_path: false
+
   - name: user-service
     url: http://user-service:8080
     routes:
@@ -13,8 +42,6 @@ services:
         paths:
           - /user-service
         strip_path: true
-        plugins:
-          - name: basic-auth
 
   - name: device-service
     url: http://device-service:8080
@@ -27,8 +54,6 @@ services:
         paths:
           - /device-service
         strip_path: true
-        plugins:
-          - name: basic-auth
 
   - name: ingestion-service
     url: http://ingestion-service:8080
@@ -37,17 +62,10 @@ services:
         paths:
           - /api/v1/ingestion
         strip_path: false
-        plugins:
-          - name: key-auth
-            config:
-              key_names:
-                - apikey
       - name: ingestion-docs-route
         paths:
           - /ingestion-service
         strip_path: true
-        plugins:
-          - name: basic-auth
 
   - name: usage-service
     url: http://usage-service:8080
@@ -56,17 +74,10 @@ services:
         paths:
           - /api/v1/usage
         strip_path: false
-        plugins:
-          - name: key-auth
-            config:
-              key_names:
-                - apikey
       - name: usage-docs-route
         paths:
           - /usage-service
         strip_path: true
-        plugins:
-          - name: basic-auth
 
 plugins:
   # Global Rate Limiting (100 reqs/min)
@@ -93,12 +104,3 @@ plugins:
         - apikey
         - Authorization
       credentials: true
-
-consumers:
-  - username: test-client
-    custom_id: test-client-id
-    keyauth_credentials:
-      - key: KONG_API_KEY_PLACEHOLDER
-    basicauth_credentials:
-      - username: SWAGGER_USER_PLACEHOLDER
-        password: SWAGGER_PASS_PLACEHOLDER
