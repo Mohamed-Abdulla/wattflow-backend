@@ -62,13 +62,28 @@ MySQL, PostgreSQL, InfluxDB, Kong Gateway, Prometheus, Grafana, and Docker.
     - **Database**: InfluxDB 2.7 (`usage-bucket`, org: `devnext`). Kafka Consumer listening to `energy-usage`.
 
 5. **API Gateway & Observability**:
-    - **Kong Gateway**: Port 8000/8001. Handles key auth (`KONG_CLIENT_API_KEY`) and route forwarding.
+    - **Kong Gateway**: Port 8000/8001. Handles TLS termination, routing, rate limits, CORS, request controls, and
+      header sanitization. API authentication is Bearer JWT based; Kong is not the final authorization boundary.
     - **Swagger UI**: Port 8084. Consolidated OpenAPI endpoints (`swagger-config.yaml`).
     - **Prometheus & Grafana**: Ports 9090 / 3000 for system metrics and alerts.
 
 ---
 
 ## 🎯 Production Engineering Principles
+
+### Authentication and authorization rules
+
+- Keycloak is the identity provider; never implement password storage or password-reset logic in a Wattflow service.
+- `web-bff` owns browser OIDC orchestration and server-side Redis sessions. Browser routes use opaque `HttpOnly` cookies
+  and CSRF protection.
+- Direct microservice routes accept Bearer JWTs only. Every service independently validates Keycloak issuer,
+  signature/JWKS, expiry, audience, roles, and scopes.
+- Kong is an edge control and optional early JWT rejection layer, not the final authorization boundary.
+- Never trust client-provided identity headers such as `X-User-Id` or `X-User-Roles`.
+- Roles are broad categories; permissions and resource ownership checks are mandatory for user-owned data.
+- Client Credentials identities are separate from human roles and must never receive `ADMIN`.
+- Direct Access Grant/password flow is permitted only for disposable local development clients.
+- Never log or commit passwords, access tokens, refresh tokens, client secrets, or operational credentials.
 
 As a Production Architect on this project, follow these non-negotiable standards for all code:
 

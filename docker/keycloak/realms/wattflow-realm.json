@@ -1,0 +1,231 @@
+{
+  "realm": "wattflow",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "resetPasswordAllowed": true,
+  "verifyEmail": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Wattflow platform administrator"
+      },
+      {
+        "name": "USER",
+        "description": "Wattflow end user"
+      },
+      {
+        "name": "DEVELOPER",
+        "description": "Wattflow developer"
+      },
+      {
+        "name": "INGESTION_SERVICE",
+        "description": "Machine identity for telemetry ingestion"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "wattflow-api",
+      "description": "Audience and API permissions for Wattflow resource servers",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "wattflow-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "wattflow-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "wattflow-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "wattflow-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "sub",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "user:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "user:manage",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "device:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "device:write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "ingestion:write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "usage:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "web-bff",
+      "secret": "change-me-web-bff-local",
+      "name": "Wattflow Web BFF",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "redirectUris": [
+        "http://localhost:8000/login/oauth2/code/keycloak",
+        "http://localhost:8085/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [
+        "http://localhost:8000"
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles",
+        "wattflow-api",
+        "user:read",
+        "user:manage",
+        "device:read",
+        "device:write",
+        "usage:read"
+      ]
+    },
+    {
+      "clientId": "wattflow-mobile",
+      "name": "Wattflow Mobile",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "redirectUris": [
+        "wattflow://oauth2redirect"
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles",
+        "wattflow-api",
+        "user:read",
+        "device:read",
+        "device:write",
+        "usage:read"
+      ]
+    },
+    {
+      "clientId": "wattflow-test-client",
+      "name": "Development API test client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles",
+        "wattflow-api",
+        "user:read",
+        "user:manage",
+        "device:read",
+        "device:write",
+        "ingestion:write",
+        "usage:read"
+      ]
+    },
+    {
+      "clientId": "wattflow-ingestion",
+      "secret": "change-me-ingestion-local",
+      "name": "Wattflow ingestion service",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "defaultClientScopes": [
+        "roles",
+        "wattflow-api",
+        "ingestion:write"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-wattflow-ingestion",
+      "enabled": true,
+      "serviceAccountClientId": "wattflow-ingestion",
+      "realmRoles": [
+        "INGESTION_SERVICE"
+      ]
+    }
+  ]
+}
