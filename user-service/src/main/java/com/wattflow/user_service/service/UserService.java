@@ -26,12 +26,13 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse createUser(UserCreateRequest request) {
+    public UserResponse createUser(UserCreateRequest request, String identitySubject) {
         if (userRepository.existsByEmail(request.email())) {
             throw new EmailAlreadyExistsException("A user with email '" + request.email() + "' already exists");
         }
 
         User user = userMapper.toEntity(request);
+        user.setIdentitySubject(identitySubject);
         User saved = userRepository.save(user);
         return userMapper.toResponse(saved);
     }
@@ -44,6 +45,10 @@ public class UserService {
 
     public boolean existsById(Long id) {
         return userRepository.existsById(id);
+    }
+
+    public java.util.Optional<Long> findIdByIdentitySubject(String identitySubject) {
+        return userRepository.findByIdentitySubject(identitySubject).map(User::getId);
     }
 
     public Page<UserResponse> getAllUsers(Pageable pageable) {

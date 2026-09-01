@@ -8,6 +8,8 @@ import com.wattflow.user_service.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.servlet.OAuth2ResourceServerAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -27,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
+@ImportAutoConfiguration(exclude = OAuth2ResourceServerAutoConfiguration.class)
 class UserControllerTest {
 
     @Autowired
@@ -37,6 +40,7 @@ class UserControllerTest {
 
     @MockitoBean
     private UserService userService;
+
 
     private UserResponse userResponse;
     private UserCreateRequest createRequest;
@@ -75,7 +79,7 @@ class UserControllerTest {
 
     @Test
     void createUser_Success() throws Exception {
-        when(userService.createUser(any(UserCreateRequest.class))).thenReturn(userResponse);
+        when(userService.createUser(any(UserCreateRequest.class), any())).thenReturn(userResponse);
 
         mockMvc.perform(post("/api/v1/user")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -1,8 +1,6 @@
 package com.wattflow.user_service.grpc;
 
-import com.wattflow.grpc.UserExistsRequest;
-import com.wattflow.grpc.UserExistsResponse;
-import com.wattflow.grpc.UserGrpcServiceGrpc;
+import com.wattflow.grpc.*;
 import com.wattflow.user_service.service.UserService;
 import io.grpc.stub.StreamObserver;
 import org.springframework.grpc.server.service.GrpcService;
@@ -23,6 +21,15 @@ public class UserGrpcServiceImpl extends UserGrpcServiceGrpc.UserGrpcServiceImpl
                 .setExists(exists)
                 .build();
 
+        responseObserver.onNext(response);
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void userIdForIdentity(UserIdentityRequest request, StreamObserver<UserIdentityResponse> responseObserver) {
+        var id = userService.findIdByIdentitySubject(request.getIdentitySubject());
+        UserIdentityResponse response = id.map(value -> UserIdentityResponse.newBuilder().setExists(true).setUserId(value).build())
+                .orElseGet(() -> UserIdentityResponse.newBuilder().setExists(false).build());
         responseObserver.onNext(response);
         responseObserver.onCompleted();
     }

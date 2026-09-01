@@ -7,6 +7,7 @@ option java_package = "com.wattflow.grpc";
 
 service UserGrpcService {
   rpc UserExists (UserExistsRequest) returns (UserExistsResponse);
+  rpc UserIdForIdentity (UserIdentityRequest) returns (UserIdentityResponse);
 }
 
 message UserExistsRequest {
@@ -16,3 +17,6 @@ message UserExistsRequest {
 message UserExistsResponse {
   bool exists = 1;
 }
+
+message UserIdentityRequest {string identitySubject = 1;}
+message UserIdentityResponse {bool exists = 1; int64 userId = 2;}
