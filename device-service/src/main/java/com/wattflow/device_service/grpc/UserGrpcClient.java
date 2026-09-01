@@ -5,6 +5,8 @@ import com.wattflow.grpc.UserExistsResponse;
 import com.wattflow.grpc.UserGrpcServiceGrpc;
 import com.wattflow.grpc.UserIdentityRequest;
 import io.grpc.ClientInterceptors;
+import io.grpc.StatusRuntimeException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.grpc.client.GrpcChannelFactory;
 import org.springframework.grpc.client.interceptor.security.BearerTokenAuthenticationInterceptor;
 import org.springframework.security.core.Authentication;
@@ -12,6 +14,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.TimeUnit;
+
+@Slf4j
 @Component
 public class UserGrpcClient {
 
@@ -19,8 +24,6 @@ public class UserGrpcClient {
 
     public UserGrpcClient(GrpcChannelFactory channels) {
         // Propagate the caller's validated Keycloak bearer token to the internal gRPC hop.
-        // The user-service gRPC security layer validates it independently; the network path
-        // is not treated as an authorization boundary by itself.
         var channel = ClientInterceptors.intercept(
                 channels.createChannel("user-service"),
                 new BearerTokenAuthenticationInterceptor(UserGrpcClient::currentBearerToken));
@@ -33,27 +36,40 @@ public class UserGrpcClient {
     }
 
     public boolean verifyUserExists(Long userId) {
-        if (userId == null) {
+        if (userId == null || userId <= 0) {
             return false;
         }
         try {
             UserExistsRequest request = UserExistsRequest.newBuilder()
                     .setUserId(userId)
                     .build();
-            UserExistsResponse response = blockingStub.userExists(request);
+            UserExistsResponse response = blockingStub
+                    .withDeadlineAfter(3, TimeUnit.SECONDS)
+                    .userExists(request);
             return response.getExists();
+        } catch (StatusRuntimeException e) {
+            log.error("gRPC status error verifying user ID '{}': status={}", userId, e.getStatus(), e);
+            return false;
         } catch (Exception e) {
-            System.err.println("❌ gRPC call failed to verify user ID '" + userId + "': " + e.getMessage());
+            log.error("Unexpected gRPC failure verifying user ID '{}'", userId, e);
             return false;
         }
     }
 
     public Long findUserIdByIdentitySubject(String subject) {
-        if (subject == null || subject.isBlank()) return null;
+        if (subject == null || subject.isBlank()) {
+            return null;
+        }
         try {
-            var response = blockingStub.userIdForIdentity(UserIdentityRequest.newBuilder().setIdentitySubject(subject).build());
+            var response = blockingStub
+                    .withDeadlineAfter(3, TimeUnit.SECONDS)
+                    .userIdForIdentity(UserIdentityRequest.newBuilder().setIdentitySubject(subject).build());
             return response.getExists() ? response.getUserId() : null;
-        } catch (RuntimeException exception) {
+        } catch (StatusRuntimeException e) {
+            log.error("gRPC status error resolving user for identity subject '{}': status={}", subject, e.getStatus(), e);
+            return null;
+        } catch (Exception e) {
+            log.error("Unexpected gRPC failure resolving user for identity subject '{}'", subject, e);
             return null;
         }
     }

@@ -26,6 +26,11 @@ public class UserService {
     }
 
     @Transactional
+    public UserResponse createUser(UserCreateRequest request) {
+        return createUser(request, null);
+    }
+
+    @Transactional
     public UserResponse createUser(UserCreateRequest request, String identitySubject) {
         if (userRepository.existsByEmail(request.email())) {
             throw new EmailAlreadyExistsException("A user with email '" + request.email() + "' already exists");

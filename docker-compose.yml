@@ -86,8 +86,8 @@ services:
 
   user-service:
     build:
-      context: ./user-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: user-service/Dockerfile
     container_name: user-service
     restart: always
     env_file:
@@ -123,8 +123,8 @@ services:
 
   device-service:
     build:
-      context: ./device-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: device-service/Dockerfile
     container_name: device-service
     restart: always
     env_file:
@@ -147,8 +147,8 @@ services:
 
   ingestion-service:
     build:
-      context: ./ingestion-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ingestion-service/Dockerfile
     container_name: ingestion-service
     restart: always
     env_file:
@@ -273,8 +273,8 @@ services:
 
   usage-service:
     build:
-      context: ./usage-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: usage-service/Dockerfile
     container_name: usage-service
     restart: always
     env_file:

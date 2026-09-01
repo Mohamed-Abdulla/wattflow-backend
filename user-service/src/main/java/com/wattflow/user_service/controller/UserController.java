@@ -34,6 +34,9 @@ public class UserController implements UserApi {
         String identitySubject = authentication instanceof JwtAuthenticationToken jwtAuthentication
                 ? jwtAuthentication.getToken().getSubject()
                 : authentication == null ? null : authentication.getName();
+        if (identitySubject != null && userService.findIdByIdentitySubject(identitySubject).isPresent()) {
+            identitySubject = null;
+        }
         UserResponse created = userService.createUser(request, identitySubject);
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
