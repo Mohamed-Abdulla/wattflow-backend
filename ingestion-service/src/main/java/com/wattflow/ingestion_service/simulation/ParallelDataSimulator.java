@@ -2,18 +2,15 @@ package com.wattflow.ingestion_service.simulation;
 
 import com.wattflow.ingestion_service.dto.BatchEnergyUsageRequest;
 import com.wattflow.ingestion_service.dto.EnergyUsageDto;
+import com.wattflow.ingestion_service.service.IngestionService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -29,24 +26,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class ParallelDataSimulator implements CommandLineRunner {
 
-    private final RestTemplate restTemplate;
+    private final IngestionService ingestionService;
     private final Random random = new Random();
-    @Value("${simulation.parallel-threads}")
+
+    @Value("${simulation.parallel-threads:2}")
     private int parallelThreads;
-    @Value("${simulation.requests-per-interval}")
+
+    @Value("${simulation.requests-per-interval:10}")
     private int requestsPerInterval;
-    @Value("${simulation.endpoint}")
-    private String ingestionEndpoint;
+
     private ExecutorService executorService;
 
-    public ParallelDataSimulator(RestTemplate pooledRestTemplate) {
-        this.restTemplate = pooledRestTemplate;
+    public ParallelDataSimulator(IngestionService ingestionService) {
+        this.ingestionService = ingestionService;
     }
 
     @PostConstruct
     public void init() {
         log.info("Initializing ParallelDataSimulator thread pool with {} threads...", parallelThreads);
-        // Using a fixed thread pool with a custom named ThreadFactory for production readiness
         this.executorService = Executors.newFixedThreadPool(parallelThreads, new ThreadFactory() {
             private final AtomicInteger counter = new AtomicInteger(1);
 
@@ -64,7 +61,7 @@ public class ParallelDataSimulator implements CommandLineRunner {
         log.info("ParallelDataSimulator runner registered.");
     }
 
-    @Scheduled(fixedRateString = "${simulation.interval-ms}")
+    @Scheduled(fixedRateString = "${simulation.interval-ms:5000}")
     public void sendMockData() {
         if (requestsPerInterval <= 0 || executorService == null) {
             return;
@@ -93,16 +90,10 @@ public class ParallelDataSimulator implements CommandLineRunner {
 
                 try {
                     BatchEnergyUsageRequest requestPayload = new BatchEnergyUsageRequest(batchList);
-                    HttpHeaders headers = new HttpHeaders();
-                    headers.setContentType(MediaType.APPLICATION_JSON);
-                    HttpEntity<BatchEnergyUsageRequest> request = new HttpEntity<>(requestPayload, headers);
-
-                    // Re-target endpoint to use batch route
-                    String batchEndpoint = ingestionEndpoint.endsWith("/batch") ? ingestionEndpoint : ingestionEndpoint + "/batch";
-                    restTemplate.postForEntity(batchEndpoint, request, Void.class);
-                    log.info("✅ Simulation thread completed. Sent {} telemetry requests in a single batch successfully.", requestsForThread);
+                    ingestionService.ingestEnergyUsageBatch(requestPayload);
+                    log.info("✅ Simulation thread completed. Processed {} telemetry requests in a single batch successfully.", requestsForThread);
                 } catch (Exception e) {
-                    log.error("❌ Simulation failed to send telemetry batch: {}", e.getMessage());
+                    log.error("❌ Simulation failed to ingest telemetry batch: {}", e.getMessage(), e);
                 }
             });
         }
