@@ -18,7 +18,10 @@ public final class AuthUtils {
         }
         try {
             URI uri = new URI(uriString);
-            return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
+            if (uri.getScheme() != null && uri.getHost() != null) {
+                return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
+            }
+            return "http://localhost:3001";
         } catch (Exception ignored) {
             return "http://localhost:3001";
         }

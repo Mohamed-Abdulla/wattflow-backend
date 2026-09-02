@@ -11,9 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Custom OAuth2 authorization request resolver that captures the calling
- * frontend's origin and desired post-login redirect path, and stores them
- * inside {@link OAuth2AuthorizationRequest#getAttributes()}.
+ * Custom OAuth2 authorization request resolver that:
+ * 1. Dynamically computes the OAuth2 callback {@code redirect_uri} based on the
+ *    originating frontend app (e.g. http://localhost:3001, http://localhost:3002,
+ *    https://admin.wattflow.io). This ensures multi-app setups don't have a single
+ *    hardcoded callback port/host.
+ * 2. Captures the desired post-login landing path ({@code redirect_after}) and
+ *    stores both origin and destination inside {@link OAuth2AuthorizationRequest#getAttributes()}.
  */
 public class RedirectAwareAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 
@@ -51,9 +55,11 @@ public class RedirectAwareAuthorizationRequestResolver implements OAuth2Authoriz
     private OAuth2AuthorizationRequest enrich(HttpServletRequest request, OAuth2AuthorizationRequest base) {
         if (base == null) return null;
 
+        // 1. Resolve originating frontend app (e.g. localhost:3001, localhost:3002, etc.)
         String origin = AuthUtils.resolveCallerOrigin(request, allowedFrontendHosts);
         if (origin == null) origin = defaultOrigin;
 
+        // 2. Sanitize desired destination path
         String redirectAfter = AuthUtils.sanitizeRedirectPath(
                 request.getParameter("redirect_after"));
 
@@ -61,7 +67,13 @@ public class RedirectAwareAuthorizationRequestResolver implements OAuth2Authoriz
         attrs.put(ATTR_ORIGIN,   origin);
         attrs.put(ATTR_REDIRECT, redirectAfter);
 
+        // 3. Dynamically set the callback redirect_uri for Keycloak matching the caller's origin.
+        //    This prevents hardcoding a single frontend port/host (e.g. 3001) in multi-app environments.
+        String registrationId = (String) base.getAttributes().getOrDefault("registration_id", "keycloak");
+        String dynamicCallbackUri = origin + "/login/oauth2/code/" + registrationId;
+
         return OAuth2AuthorizationRequest.from(base)
+                .redirectUri(dynamicCallbackUri)
                 .attributes(attrs)
                 .build();
     }

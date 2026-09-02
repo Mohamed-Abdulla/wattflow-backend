@@ -101,12 +101,12 @@ The `web-bff` (Backend-For-Frontend) acts as a **Confidential OAuth2 Client**:
 
 ## 3. Configuration Properties
 
-| Property                                     | Default                                            | Purpose                                                                                |
-|----------------------------------------------|----------------------------------------------------|----------------------------------------------------------------------------------------|
-| `app.oauth2.redirect-uri`                    | `http://localhost:3001/login/oauth2/code/keycloak` | Registered callback URI in Keycloak. Also serves as canonical default frontend origin. |
-| `app.allowed-frontend-hosts`                 | `localhost:3001,localhost:8000`                    | Whitelist of `host:port` allowed for multi-app login/logout redirects.                 |
-| `logging.level.org.springframework.security` | `WARN`                                             | Prevents token and credential leakage in production logs.                              |
-| `server.servlet.session.cookie.name`         | `wattflow_session`                                 | Name of the session cookie passed to the client.                                       |
+| Property                                     | Default                                | Purpose                                                                                                       |
+|----------------------------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| `app.oauth2.redirect-uri`                    | `{baseUrl}/login/oauth2/code/keycloak` | Dynamic OAuth2 callback template. Resolved per frontend request by RedirectAwareAuthorizationRequestResolver. |
+| `app.allowed-frontend-hosts`                 | `localhost:3001,localhost:8000`        | Whitelist of `host:port` allowed for multi-app login/logout redirects.                                        |
+| `logging.level.org.springframework.security` | `WARN`                                 | Prevents token and credential leakage in production logs.                                                     |
+| `server.servlet.session.cookie.name`         | `wattflow_session`                     | Name of the session cookie passed to the client.                                                              |
 
 ---
 

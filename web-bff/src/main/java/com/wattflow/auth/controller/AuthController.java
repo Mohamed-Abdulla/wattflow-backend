@@ -35,7 +35,7 @@ public class AuthController {
 
     public AuthController(
             @Value("${KEYCLOAK_ISSUER_URI:http://localhost:8091/realms/wattflow}") String issuer,
-            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:http://localhost:3001/login/oauth2/code/keycloak}}") String oauthRedirectUri,
+            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:{baseUrl}/login/oauth2/code/keycloak}}") String oauthRedirectUri,
             @Value("${app.allowed-frontend-hosts:${APP_ALLOWED_FRONTEND_HOSTS:localhost:3001,localhost:8000}}") String allowedHostsCsv) {
         this.issuer = issuer;
         this.allowedFrontendHosts = List.of(allowedHostsCsv.split(","));

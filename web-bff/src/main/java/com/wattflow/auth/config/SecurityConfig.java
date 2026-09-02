@@ -35,7 +35,7 @@ public class SecurityConfig {
             @Value("${KEYCLOAK_TOKEN_URI:http://keycloak:8080/realms/wattflow/protocol/openid-connect/token}") String tokenUri,
             @Value("${KEYCLOAK_JWK_SET_URI:http://keycloak:8080/realms/wattflow/protocol/openid-connect/certs}") String jwkSetUri,
             @Value("${KEYCLOAK_USER_INFO_URI:http://keycloak:8080/realms/wattflow/protocol/openid-connect/userinfo}") String userInfoUri,
-            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:http://localhost:3001/login/oauth2/code/keycloak}}") String redirectUri) {
+            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:{baseUrl}/login/oauth2/code/keycloak}}") String redirectUri) {
         ClientRegistration registration = ClientRegistration.withRegistrationId("keycloak")
                 .clientId(clientId)
                 .clientSecret(clientSecret)
@@ -75,7 +75,7 @@ public class SecurityConfig {
             HttpSecurity http,
             ClientRegistrationRepository registrations,
             @Value("${KEYCLOAK_ISSUER_URI:http://localhost:8091/realms/wattflow}") String issuerUri,
-            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:http://localhost:3001/login/oauth2/code/keycloak}}") String oauthRedirectUri,
+            @Value("${app.oauth2.redirect-uri:${APP_OAUTH2_REDIRECT_URI:{baseUrl}/login/oauth2/code/keycloak}}") String oauthRedirectUri,
             @Value("${app.allowed-frontend-hosts:${APP_ALLOWED_FRONTEND_HOSTS:localhost:3001,localhost:8000}}") String allowedHostsCsv) throws Exception {
 
         // Derive the default frontend origin from APP_OAUTH2_REDIRECT_URI.

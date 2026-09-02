@@ -344,7 +344,7 @@ services:
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_WEB_BFF_CLIENT_ID}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_WEB_BFF_CLIENT_SECRET}
       WEB_BFF_PUBLIC_BASE_URL: ${WEB_BFF_PUBLIC_BASE_URL:-http://localhost:8000}
-      APP_OAUTH2_REDIRECT_URI: ${APP_OAUTH2_REDIRECT_URI:-http://localhost:3001/login/oauth2/code/keycloak}
+      APP_OAUTH2_REDIRECT_URI: ${APP_OAUTH2_REDIRECT_URI:-{baseUrl}/login/oauth2/code/keycloak}
       APP_ALLOWED_FRONTEND_HOSTS: ${APP_ALLOWED_FRONTEND_HOSTS:-localhost:3001,localhost:8000}
       USER_SERVICE_URL: http://user-service:8080
       DEVICE_SERVICE_URL: http://device-service:8080
